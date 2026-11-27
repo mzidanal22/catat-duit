@@ -14,10 +14,10 @@
  * - Idempotensi kiriman (rid + CacheService) di dalam ScriptLock agar klik ganda/retry tidak dobel.
  */
 
-const VERSI = '2026.11.27-c';
+const VERSI = '2026.11.27-d';
 const CLIENT_ID = PropertiesService.getScriptProperties().getProperty('CLIENT_ID')
   || '261058291495-k31m0bmb2b4tt8ggr11ifjbiurcui3c7.apps.googleusercontent.com';
-const AI_MODELS_FALLBACK = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const AI_MODELS_FALLBACK = ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 const AI_BATAS_HARIAN = 100;
 const AI_MAX_BYTES = 6 * 1024 * 1024; // maks 6 MB (PDF / screenshot)
 
@@ -647,6 +647,41 @@ function tipeFile_(bytes) {
   return '';
 }
 
+/** Auto-cari model Gemini Flash aktif dari endpoint /v1beta/models jika nama default kena 404. */
+function cariModelGemini_(key) {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('cd_ai_models');
+  if (hit) {
+    try { return JSON.parse(hit); } catch (e) {}
+  }
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+    method: 'get',
+    muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': key },
+  });
+  if (res.getResponseCode() !== 200) return [];
+  let list = [];
+  try { list = JSON.parse(res.getContentText()).models || []; } catch (e) { return []; }
+  const kandidat = list
+    .filter(m => m && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') >= 0)
+    .map(m => String(m.name || '').replace(/^models\//, ''))
+    .filter(n => /^gemini-/i.test(n) && !/(embedding|tts|audio|image-gen|imagen|veo|lyria|aqa|robotics|computer-use)/i.test(n));
+
+  // Prioritaskan model flash terbaru dulu, lalu pro
+  const skor = (n) => {
+    const isFlash = /flash/i.test(n) ? 1000 : 0;
+    const isLite = /lite/i.test(n) ? -20 : 0;
+    const isExp = /(exp|preview)/i.test(n) ? -10 : 0;
+    const vm = n.match(/gemini-(\d+)(?:\.(\d+))?/i);
+    const ver = vm ? (Number(vm[1]) * 100 + Number(vm[2] || 0)) : 0;
+    return isFlash + ver + isLite + isExp;
+  };
+  kandidat.sort((a, b) => skor(b) - skor(a));
+  const top = kandidat.slice(0, 6);
+  if (top.length) cache.put('cd_ai_models', JSON.stringify(top), 21600);
+  return top;
+}
+
 function panggilGeminiDoc_(mime, b64, sistem, teksUser) {
   const props = PropertiesService.getScriptProperties();
   const key = aiKey_();
@@ -661,7 +696,10 @@ function panggilGeminiDoc_(mime, b64, sistem, teksUser) {
   if (customModel) models.push(customModel);
   AI_MODELS_FALLBACK.forEach(m => { if (models.indexOf(m) < 0) models.push(m); });
 
+  let discovered = false;
   let lastErr = 'E:ai_gagal';
+  let lastDetail = '';
+
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
@@ -689,9 +727,17 @@ function panggilGeminiDoc_(mime, b64, sistem, teksUser) {
     const kode = res.getResponseCode();
     const isi = String(res.getContentText() || '');
     if (kode === 401 || kode === 403 || (kode === 400 && /API key/i.test(isi))) throw new Error('E:ai_key_salah');
-    if (kode === 404) { lastErr = 'E:ai_konfigurasi'; continue; }
-    if (kode === 429 || kode === 503) { lastErr = 'E:ai_sibuk'; continue; }
-    if (kode !== 200) { console.error('Gemini err ' + kode + ' (' + model + '): ' + isi.slice(0, 300)); lastErr = 'E:ai_gagal'; continue; }
+    if (kode === 404) {
+      lastErr = 'E:ai_konfigurasi';
+      lastDetail = model;
+      if (!discovered && i === models.length - 1) {
+        discovered = true;
+        cariModelGemini_(key).forEach(m => { if (models.indexOf(m) < 0) models.push(m); });
+      }
+      continue;
+    }
+    if (kode === 429 || kode === 503) { lastErr = 'E:ai_sibuk'; lastDetail = model; continue; }
+    if (kode !== 200) { console.error('Gemini err ' + kode + ' (' + model + '): ' + isi.slice(0, 300)); lastErr = 'E:ai_gagal'; lastDetail = model + ':' + kode; continue; }
 
     let teks = '';
     try {
@@ -700,11 +746,15 @@ function panggilGeminiDoc_(mime, b64, sistem, teksUser) {
     } catch (e) { teks = ''; }
     if (!teks) { lastErr = 'E:ai_gagal'; continue; }
 
+    // Simpan model yang berhasil ditemukan agar scan berikutnya langsung cepat tanpa retry 404
+    if (model !== customModel) props.setProperty('AI_MODEL', model);
     props.setProperty(hariKey, String(dipakai + 1));
     props.getKeys().filter(k => /^CD_AI_\d{8}$/.test(k) && k !== hariKey).forEach(k => props.deleteProperty(k));
     return { teks: teks, model: model };
   }
-  throw new Error(lastErr);
+  const err = new Error(lastErr);
+  err.alasan = lastDetail;
+  throw err;
 }
 
 /** Baca gambar struk / screenshot transaksi / file PDF mutasi menggunakan Gemini AI. */

@@ -1273,7 +1273,7 @@
 
   <script>
   (() => {
-    const VERSI_WEB = '2026.11.27-f';
+    const VERSI_WEB = '2026.11.27-g';
     const CFG = window.APP_CONFIG || {};
     const $ = (id) => document.getElementById(id);
 
@@ -2282,31 +2282,106 @@
         const lib = await loadPdfJs();
         const buf = await file.arrayBuffer();
         const pdf = await lib.getDocument({ data: buf }).promise;
-        const maxPages = Math.min(pdf.numPages, 25);
+        const maxPages = Math.min(pdf.numPages, 60);
         const pages = [];
         for (let p = 1; p <= maxPages; p++) {
           const page = await pdf.getPage(p);
           const content = await page.getTextContent();
+          const pts = content.items
+            .map(it => ({
+              str: String(it.str || '').trim(),
+              x: it.transform ? it.transform[4] : 0,
+              y: it.transform ? it.transform[5] : 0,
+            }))
+            .filter(it => it.str);
+          // Urutkan per baris (Y turun, toleransi 4pt), lalu kiri ke kanan (X naik)
+          pts.sort((a, b) => (Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x));
           const lines = [];
           let curY = null, bufLine = [];
-          content.items.forEach(it => {
-            const str = String(it.str || '').trim();
-            if (!str) return;
-            const y = it.transform ? Math.round(it.transform[5] / 3) : 0;
-            if (curY !== null && y !== curY) {
+          pts.forEach(it => {
+            if (curY !== null && Math.abs(it.y - curY) > 4) {
               lines.push(bufLine.join(' '));
               bufLine = [];
             }
-            curY = y;
-            bufLine.push(str);
+            curY = curY === null || Math.abs(it.y - curY) > 4 ? it.y : curY;
+            bufLine.push(it.str);
           });
           if (bufLine.length) lines.push(bufLine.join(' '));
           pages.push(`--- Halaman ${p} ---\n` + lines.join('\n'));
         }
-        return pages.join('\n').trim();
+        return { teks: pages.join('\n').trim(), pages: pdf.numPages };
       } catch {
-        return '';
+        return { teks: '', pages: 0 };
       }
+    }
+
+    /** Parser instan & presisi untuk E-statement PDF GoPay (28+ halaman selesai < 0.2 detik, 0 kuota AI). */
+    function parseGoPayPdf(teks) {
+      if (!/E-statement/i.test(teks) || !/(GoPay|Tabungan by Jago|ID transaksi)/i.test(teks)) return null;
+      const clean = teks
+        .replace(/---\s*Halaman\s+\d+\s*---/gi, '\n')
+        .replace(/PT Dompet Anak Bangsa[^\n]*/gi, '')
+        .replace(/Bank Indonesia[^\n]*/gi, '')
+        .replace(/E-statement\s+Halaman\s+\d+\s+dari\s+\d+[^\n]*/gi, '')
+        .replace(/Tanggal\s+Transaksi\s+ID transaksi\s+Metode pembayaran\s+Jumlah/gi, '')
+        .replace(/\r/g, '\n');
+
+      const re = /(\d{2})\/(\d{2})\/(\d{4})([\s\S]*?)(?=\d{2}\/\d{2}\/\d{4}|$)/g;
+      const budgets = (S.data && S.data.budget) || [];
+      const isFase2 = S.data && S.data.fase === 2 && budgets.length > 0;
+      const tebakKatLocal = (cat) => {
+        if (!isFase2) return '';
+        const low = cat.toLowerCase();
+        for (const b of budgets) {
+          const kws = (b.kataKunciTeks || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+          if (kws.some(k => low.includes(k))) return b.kategori;
+        }
+        return '';
+      };
+
+      const items = [];
+      let m;
+      while ((m = re.exec(clean)) !== null) {
+        const dd = m[1], mm = m[2], yyyy = m[3];
+        const block = m[4].replace(/\s+/g, ' ').trim();
+        if (!block) continue;
+        // Skip baris GoPay Coins (cashback receh / poin tanpa Rp)
+        if (/GoPay\s+Coins/i.test(block)) continue;
+        const amtM = block.match(/(-?)\s*Rp\s*([\d.]+)/);
+        if (!amtM) continue;
+
+        const jenis = amtM[1] === '-' ? 'keluar' : 'masuk';
+        const nominal = Number(amtM[2].replace(/\./g, ''));
+        if (!isFinite(nominal) || nominal < 1 || nominal > 1000000000) continue;
+
+        const jamM = block.match(/\b(\d{2}:\d{2})\b/);
+        const waktu = jamM ? jamM[1] : '';
+
+        // Ambil nama merchant/transaksi sebelum ID transaksi / metode / nominal
+        let beforeAmt = block.slice(0, amtM.index).trim();
+        if (waktu) beforeAmt = beforeAmt.replace(new RegExp('^' + waktu + '\\s*'), '').trim();
+        beforeAmt = beforeAmt
+          .replace(/\b(Tabungan by Jago|GoPay Saldo|GoPay Tabungan|GoPay Later|Kartu Debit|Kartu Kredit|BCA OneKlik|Jago)\b[\s\S]*$/i, '')
+          .replace(/\b[A-Z0-9]?\d{12,}[A-Za-z0-9]*(?:\s+[A-Za-z0-9]{2,14}ID)?[\s\S]*$/i, '')
+          .replace(/\b[A-Za-z0-9]{12,26}ID\b[\s\S]*$/i, '')
+          .replace(/\b\d{2}:\d{2}\b/g, '')
+          .replace(/[,\s]+$/, '')
+          .trim()
+          .slice(0, 120);
+        if (!beforeAmt) continue;
+
+        let metode = 'QRIS';
+        if (/^(Ditransfer ke|Diterima dari|GoPay Tabungan top up|Top up|Bunga|Pajak atas bunga)/i.test(beforeAmt)) metode = 'Transfer';
+        else if (/(GoSend|GoRide|GoCar|GoFood|GoTagihan|GoPay Asuransi|Tip ke driver|Shopee|Google Play|TIX ID|CapCut|by\.U|Spotify|Netflix)/i.test(beforeAmt)) metode = 'E-Wallet';
+        else if (/(QRIS|QR\b|KCI|Stasiun)/i.test(beforeAmt)) metode = 'QRIS';
+
+        const kategori = jenis === 'keluar' ? tebakKatLocal(beforeAmt) : '';
+        items.push({ tanggal: `${yyyy}-${mm}-${dd}`, waktu, jenis, nominal, catatan: beforeAmt, metode, kategori });
+      }
+      if (!items.length) return null;
+      const periodeM = teks.match(/Periode transaksi\s*:\s*([^\n]+)/i);
+      const ringkasan = 'GoPay E-statement' + (periodeM ? ' · ' + periodeM[1].trim() : '');
+      return { ringkasan, items };
     }
 
     async function handleScanFile(file) {
@@ -2328,22 +2403,35 @@
         let prepared;
         if (isPdf) {
           $('scanFileName').textContent = file.name || 'mutasi.pdf';
-          $('scanFileSub').textContent = 'Mengekstrak teks PDF...';
+          $('scanFileSub').textContent = 'Membaca halaman PDF...';
           $('scanThumbBox').innerHTML = '<div class="scan-thumb">PDF</div>';
           $('scanDrop').classList.add('hidden');
           $('scanPreviewWrap').classList.remove('hidden');
           $('btnScanRun').disabled = true;
 
-          const teksPdf = await extractPdfText(file);
-          if (teksPdf.length >= 60) {
-            prepared = { dataUrl: '', teks: teksPdf, mime: 'application/pdf', size: file.size, thumbUrl: '', mode: `Teks PDF (${teksPdf.length.toLocaleString('id-ID')} karakter · hemat kuota)` };
+          const ext = await extractPdfText(file);
+          const teksPdf = ext.teks || '';
+          const gopayParsed = teksPdf.length >= 60 ? parseGoPayPdf(teksPdf) : null;
+          if (gopayParsed) {
+            prepared = {
+              dataUrl: '', teks: teksPdf, mime: 'application/pdf', size: file.size, thumbUrl: '',
+              localParsed: gopayParsed,
+              mode: `GoPay E-statement (${ext.pages} hal · ${gopayParsed.items.length} transaksi instan!)`,
+            };
+          } else if (teksPdf.length >= 60) {
+            prepared = {
+              dataUrl: '', teks: teksPdf, mime: 'application/pdf', size: file.size, thumbUrl: '',
+              localParsed: null,
+              mode: `Teks PDF (${ext.pages} hal · ${teksPdf.length.toLocaleString('id-ID')} karakter)`,
+            };
           } else {
             const dataUrl = await readAsDataUrl(file);
-            prepared = { dataUrl, teks: '', mime: 'application/pdf', size: file.size, thumbUrl: '', mode: 'PDF Scan (mode gambar)' };
+            prepared = { dataUrl, teks: '', mime: 'application/pdf', size: file.size, thumbUrl: '', localParsed: null, mode: 'PDF Scan (mode gambar)' };
           }
         } else {
           prepared = await compressImage(file);
           prepared.teks = '';
+          prepared.localParsed = null;
           prepared.mode = 'Gambar (dikompresi)';
           if (prepared.size > 6 * 1024 * 1024) throw new Error('Ukuran gambar terlalu besar (> 6 MB).');
         }
@@ -2352,6 +2440,7 @@
           mime: prepared.mime,
           data: prepared.dataUrl,
           teks: prepared.teks || '',
+          localParsed: prepared.localParsed || null,
           size: prepared.size,
         };
         $('scanFileName').textContent = S.scanPayload.nama;
@@ -2362,6 +2451,9 @@
         $('scanDrop').classList.add('hidden');
         $('scanPreviewWrap').classList.remove('hidden');
         $('btnScanRun').disabled = false;
+        $('btnScanRun').textContent = S.scanPayload.localParsed
+          ? `⚡ Buka ${S.scanPayload.localParsed.items.length} Transaksi GoPay (Instan)`
+          : '✨ Baca Transaksi dengan AI';
       } catch (err) {
         $('scanErr').textContent = err.message || 'Gagal memproses file.';
         $('scanErr').classList.remove('hidden');
@@ -2511,8 +2603,36 @@
       }
     });
 
+    function splitTextChunks(teks, maxLen = 7000) {
+      if (teks.length <= maxLen) return [teks];
+      const pages = teks.split(/(?=---\s*Halaman\s+\d+\s*---)/);
+      const chunks = [];
+      let cur = '';
+      for (const p of pages) {
+        if (cur && (cur.length + p.length) > maxLen) {
+          chunks.push(cur.trim());
+          cur = p;
+        } else {
+          cur += p;
+        }
+      }
+      if (cur.trim()) chunks.push(cur.trim());
+      return chunks.length ? chunks : [teks.slice(0, maxLen)];
+    }
+
     $('btnScanRun').addEventListener('click', async () => {
       if (S.scanBusy || !S.scanPayload) return;
+
+      // Jalur cepat instan untuk GoPay E-statement PDF (0 detik, 0 kuota AI!)
+      if (S.scanPayload.localParsed && S.scanPayload.localParsed.items.length) {
+        S.scanItems = S.scanPayload.localParsed.items;
+        S.scanRid = buatRid();
+        const totOut = S.scanItems.filter(x => x.jenis === 'keluar').reduce((s, x) => s + x.nominal, 0);
+        const totIn = S.scanItems.filter(x => x.jenis === 'masuk').reduce((s, x) => s + x.nominal, 0);
+        renderScanResults(`${S.scanPayload.localParsed.ringkasan} · Keluar ${rp(totOut, false)} · Masuk ${rp(totIn, false)}`, S.scanItems);
+        return;
+      }
+
       if (!S.aiAktif) {
         $('aiKeyBox').classList.remove('hidden');
         $('inAiKey').focus();
@@ -2523,19 +2643,36 @@
       $('btnScanRun').disabled = true;
       $('btnScanRun').textContent = '⏳ AI sedang membaca dokumen...';
       try {
-        const res = await api('bacaDokumen', {
-          data: S.scanPayload.data,
-          teks: S.scanPayload.teks,
-          nama: S.scanPayload.nama,
-        }, { timeoutMs: 150000 });
-        S.scanItems = res.items || [];
+        let allItems = [];
+        let ringkasan = 'Hasil Scan AI';
+        if (S.scanPayload.teks && S.scanPayload.teks.length > 7500) {
+          const chunks = splitTextChunks(S.scanPayload.teks, 7000);
+          for (let i = 0; i < chunks.length; i++) {
+            $('btnScanRun').textContent = `⏳ AI membaca bagian ${i + 1}/${chunks.length}...`;
+            const r = await api('bacaDokumen', {
+              teks: chunks[i],
+              nama: `${S.scanPayload.nama} (bag ${i + 1}/${chunks.length})`,
+            }, { timeoutMs: 90000 });
+            if (i === 0 && r.ringkasan) ringkasan = r.ringkasan;
+            if (Array.isArray(r.items)) allItems = allItems.concat(r.items);
+          }
+        } else {
+          const res = await api('bacaDokumen', {
+            data: S.scanPayload.data,
+            teks: S.scanPayload.teks,
+            nama: S.scanPayload.nama,
+          }, { timeoutMs: 120000 });
+          ringkasan = res.ringkasan || ringkasan;
+          allItems = res.items || [];
+        }
+        S.scanItems = allItems;
         if (!S.scanItems.length) {
           $('scanErr').textContent = 'AI tidak menemukan transaksi yang jelas di dokumen ini. Coba gambar/PDF yang lebih jelas.';
           $('scanErr').classList.remove('hidden');
           return;
         }
         S.scanRid = buatRid();
-        renderScanResults(res.ringkasan || 'Hasil Scan AI', S.scanItems);
+        renderScanResults(ringkasan, S.scanItems);
       } catch (err) {
         if (err.code === 'ai_belum_aktif' || err.code === 'ai_key_salah') $('aiKeyBox').classList.remove('hidden');
         $('scanErr').textContent = err.alasan ? `${err.message} (${err.alasan})` : (err.message || 'Gagal membaca dokumen.');
@@ -2543,7 +2680,9 @@
       } finally {
         S.scanBusy = false;
         $('btnScanRun').disabled = !S.scanPayload;
-        $('btnScanRun').textContent = '✨ Baca Transaksi dengan AI';
+        $('btnScanRun').textContent = S.scanPayload && S.scanPayload.localParsed
+          ? `⚡ Buka ${S.scanPayload.localParsed.items.length} Transaksi GoPay (Instan)`
+          : '✨ Baca Transaksi dengan AI';
       }
     });
 
@@ -2579,10 +2718,19 @@
       $('btnScanSimpan').disabled = true;
       $('btnScanSimpan').textContent = 'Menyimpan ke Sheets...';
       try {
-        const res = await api('tambahBanyak', { rid: S.scanRid || buatRid(), items: terpilih }, { retry: true });
+        let totalTersimpan = 0;
+        const batchSize = 150;
+        for (let i = 0; i < terpilih.length; i += batchSize) {
+          const slice = terpilih.slice(i, i + batchSize);
+          if (terpilih.length > batchSize) {
+            $('btnScanSimpan').textContent = `Menyimpan ${Math.min(i + batchSize, terpilih.length)}/${terpilih.length}...`;
+          }
+          const res = await api('tambahBanyak', { rid: (S.scanRid || buatRid()) + '_' + i, items: slice }, { retry: true, timeoutMs: 60000 });
+          totalTersimpan += (res.jumlah || slice.length);
+        }
         $('dlgScan').close();
         const blnTarget = terpilih[0].tanggal.slice(0, 7);
-        toast(`✨ ${res.jumlah || terpilih.length} transaksi hasil Scan AI tersimpan!`);
+        toast(`✨ ${totalTersimpan} transaksi berhasil disimpan ke Sheets!`);
         await muatRingkasan(blnTarget || S.bulan);
       } catch (err) {
         toast(err.message, true);

@@ -14,7 +14,7 @@
  * - Idempotensi kiriman (rid + CacheService) di dalam ScriptLock agar klik ganda/retry tidak dobel.
  */
 
-const VERSI = '2026.11.27-f';
+const VERSI = '2026.11.27-g';
 const CLIENT_ID = PropertiesService.getScriptProperties().getProperty('CLIENT_ID')
   || '261058291495-k31m0bmb2b4tt8ggr11ifjbiurcui3c7.apps.googleusercontent.com';
 const AI_MODELS_FALLBACK = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
@@ -562,7 +562,7 @@ function tambahBanyak_(req) {
   if (rk && cache.get(rk)) return { ok: true, ulang: true, jumlah: 0 };
 
   const items = Array.isArray(req.items) ? req.items : [];
-  if (!items.length || items.length > 120) throw new Error('E:data_tidak_valid');
+  if (!items.length || items.length > 400) throw new Error('E:data_tidak_valid');
 
   const hariIni = hariIniWib_();
   const jamNow = jamWib_();

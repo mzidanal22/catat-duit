@@ -1,0 +1,19 @@
+{
+  "name": "Catat Duit — Pengeluaran Harian",
+  "short_name": "Catat Duit",
+  "description": "Catat pengeluaran harian cepat terhubung ke Google Sheets, dengan evaluasi & budgeting setelah bulan pertama.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f7f4",
+  "theme_color": "#103024",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

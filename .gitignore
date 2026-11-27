@@ -1,0 +1,5 @@
+# Private clasp identifiers (Google Sheet & Apps Script IDs)
+apps-script/.clasp.json
+*.bak
+.DS_Store
+Thumbs.db

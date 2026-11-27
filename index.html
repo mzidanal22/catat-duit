@@ -1273,7 +1273,7 @@
 
   <script>
   (() => {
-    const VERSI_WEB = '2026.11.27-e';
+    const VERSI_WEB = '2026.11.27-f';
     const CFG = window.APP_CONFIG || {};
     const $ = (id) => document.getElementById(id);
 
@@ -1419,6 +1419,7 @@
             }
             const err = new Error(ERR_MAP[data.error] || data.error || 'Gagal memproses permintaan.');
             err.code = data.error;
+            err.alasan = data.alasan || '';
             throw err;
           }
           return data;
@@ -2256,6 +2257,58 @@
       }
     }
 
+    let pdfJsPromise = null;
+    function loadPdfJs() {
+      if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+      if (!pdfJsPromise) {
+        pdfJsPromise = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+          s.onload = () => {
+            if (window.pdfjsLib) {
+              window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+              resolve(window.pdfjsLib);
+            } else reject(new Error('pdf.js gagal dimuat'));
+          };
+          s.onerror = () => reject(new Error('pdf.js gagal dimuat'));
+          document.head.appendChild(s);
+        });
+      }
+      return pdfJsPromise;
+    }
+
+    async function extractPdfText(file) {
+      try {
+        const lib = await loadPdfJs();
+        const buf = await file.arrayBuffer();
+        const pdf = await lib.getDocument({ data: buf }).promise;
+        const maxPages = Math.min(pdf.numPages, 25);
+        const pages = [];
+        for (let p = 1; p <= maxPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const lines = [];
+          let curY = null, bufLine = [];
+          content.items.forEach(it => {
+            const str = String(it.str || '').trim();
+            if (!str) return;
+            const y = it.transform ? Math.round(it.transform[5] / 3) : 0;
+            if (curY !== null && y !== curY) {
+              lines.push(bufLine.join(' '));
+              bufLine = [];
+            }
+            curY = y;
+            bufLine.push(str);
+          });
+          if (bufLine.length) lines.push(bufLine.join(' '));
+          pages.push(`--- Halaman ${p} ---\n` + lines.join('\n'));
+        }
+        return pages.join('\n').trim();
+      } catch {
+        return '';
+      }
+    }
+
     async function handleScanFile(file) {
       if (!file) return;
       $('scanErr').classList.add('hidden');
@@ -2274,20 +2327,35 @@
       try {
         let prepared;
         if (isPdf) {
-          const dataUrl = await readAsDataUrl(file);
-          prepared = { dataUrl, mime: 'application/pdf', size: file.size, thumbUrl: '' };
+          $('scanFileName').textContent = file.name || 'mutasi.pdf';
+          $('scanFileSub').textContent = 'Mengekstrak teks PDF...';
+          $('scanThumbBox').innerHTML = '<div class="scan-thumb">PDF</div>';
+          $('scanDrop').classList.add('hidden');
+          $('scanPreviewWrap').classList.remove('hidden');
+          $('btnScanRun').disabled = true;
+
+          const teksPdf = await extractPdfText(file);
+          if (teksPdf.length >= 60) {
+            prepared = { dataUrl: '', teks: teksPdf, mime: 'application/pdf', size: file.size, thumbUrl: '', mode: `Teks PDF (${teksPdf.length.toLocaleString('id-ID')} karakter · hemat kuota)` };
+          } else {
+            const dataUrl = await readAsDataUrl(file);
+            prepared = { dataUrl, teks: '', mime: 'application/pdf', size: file.size, thumbUrl: '', mode: 'PDF Scan (mode gambar)' };
+          }
         } else {
           prepared = await compressImage(file);
+          prepared.teks = '';
+          prepared.mode = 'Gambar (dikompresi)';
           if (prepared.size > 6 * 1024 * 1024) throw new Error('Ukuran gambar terlalu besar (> 6 MB).');
         }
         S.scanPayload = {
           nama: file.name || (isPdf ? 'mutasi.pdf' : 'screenshot.jpg'),
           mime: prepared.mime,
           data: prepared.dataUrl,
+          teks: prepared.teks || '',
           size: prepared.size,
         };
         $('scanFileName').textContent = S.scanPayload.nama;
-        $('scanFileSub').textContent = `${isPdf ? 'PDF' : 'Gambar (dikompresi)'} · ${fmtSize(prepared.size)}`;
+        $('scanFileSub').textContent = `${prepared.mode} · ${fmtSize(prepared.size)}`;
         $('scanThumbBox').innerHTML = prepared.thumbUrl
           ? `<img class="scan-thumb" src="${prepared.thumbUrl}" alt="Preview">`
           : '<div class="scan-thumb">PDF</div>';
@@ -2457,6 +2525,7 @@
       try {
         const res = await api('bacaDokumen', {
           data: S.scanPayload.data,
+          teks: S.scanPayload.teks,
           nama: S.scanPayload.nama,
         }, { timeoutMs: 150000 });
         S.scanItems = res.items || [];
@@ -2469,7 +2538,7 @@
         renderScanResults(res.ringkasan || 'Hasil Scan AI', S.scanItems);
       } catch (err) {
         if (err.code === 'ai_belum_aktif' || err.code === 'ai_key_salah') $('aiKeyBox').classList.remove('hidden');
-        $('scanErr').textContent = err.message || 'Gagal membaca dokumen.';
+        $('scanErr').textContent = err.alasan ? `${err.message} (${err.alasan})` : (err.message || 'Gagal membaca dokumen.');
         $('scanErr').classList.remove('hidden');
       } finally {
         S.scanBusy = false;

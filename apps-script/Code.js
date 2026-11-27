@@ -14,10 +14,10 @@
  * - Idempotensi kiriman (rid + CacheService) di dalam ScriptLock agar klik ganda/retry tidak dobel.
  */
 
-const VERSI = '2026.11.27-d';
+const VERSI = '2026.11.27-e';
 const CLIENT_ID = PropertiesService.getScriptProperties().getProperty('CLIENT_ID')
   || '261058291495-k31m0bmb2b4tt8ggr11ifjbiurcui3c7.apps.googleusercontent.com';
-const AI_MODELS_FALLBACK = ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const AI_MODELS_FALLBACK = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 const AI_BATAS_HARIAN = 100;
 const AI_MAX_BYTES = 6 * 1024 * 1024; // maks 6 MB (PDF / screenshot)
 
@@ -562,7 +562,7 @@ function tambahBanyak_(req) {
   if (rk && cache.get(rk)) return { ok: true, ulang: true, jumlah: 0 };
 
   const items = Array.isArray(req.items) ? req.items : [];
-  if (!items.length || items.length > 80) throw new Error('E:data_tidak_valid');
+  if (!items.length || items.length > 120) throw new Error('E:data_tidak_valid');
 
   const hariIni = hariIniWib_();
   const jamNow = jamWib_();
@@ -700,10 +700,17 @@ function panggilGeminiDoc_(mime, b64, sistem, teksUser) {
   let lastErr = 'E:ai_gagal';
   let lastDetail = '';
 
-  for (let i = 0; i < models.length; i++) {
-    const model = models[i];
+  const fetchModel = (model, pakaiNoThink) => {
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
-    const res = UrlFetchApp.fetch(url, {
+    const genCfg = {
+      temperature: 0,
+      maxOutputTokens: 16384,
+      responseMimeType: 'application/json',
+    };
+    if (pakaiNoThink && /2\.5|3\./i.test(model)) {
+      genCfg.thinkingConfig = { thinkingBudget: 0 };
+    }
+    return UrlFetchApp.fetch(url, {
       method: 'post',
       contentType: 'application/json',
       muteHttpExceptions: true,
@@ -717,15 +724,22 @@ function panggilGeminiDoc_(mime, b64, sistem, teksUser) {
             { text: teksUser },
           ],
         }],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 8192,
-          responseMimeType: 'application/json',
-        },
+        generationConfig: genCfg,
       }),
     });
-    const kode = res.getResponseCode();
-    const isi = String(res.getContentText() || '');
+  };
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    let res = fetchModel(model, true);
+    let kode = res.getResponseCode();
+    let isi = String(res.getContentText() || '');
+    // Jika model tertentu menolak parameter thinkingConfig (400), ulangi sekali tanpa thinkingConfig
+    if (kode === 400 && /thinking/i.test(isi)) {
+      res = fetchModel(model, false);
+      kode = res.getResponseCode();
+      isi = String(res.getContentText() || '');
+    }
     if (kode === 401 || kode === 403 || (kode === 400 && /API key/i.test(isi))) throw new Error('E:ai_key_salah');
     if (kode === 404) {
       lastErr = 'E:ai_konfigurasi';
@@ -780,7 +794,7 @@ function bacaDokumen_(req) {
   const sistem = 'Kamu asisten pencatat keuangan pribadi Indonesia. Tugasmu mengekstrak transaksi keuangan dari gambar struk belanja, screenshot bukti transfer/e-wallet/QRIS, atau file PDF mutasi rekening/tagihan ke format JSON murni.\n'
     + 'ATURAN PENTING:\n'
     + '1. Jika dokumen adalah SATU struk belanja (misal struk minimarket/restoran/kafe berisi beberapa item + Grand Total), ekstrak sebagai SATU transaksi memakai GRAND TOTAL pembayaran (bukan memecah per item), lalu tulis nama toko + ringkasan barang singkat di kolom catatan (maks 90 karakter, contoh: "Indomaret (roti, susu, air)").\n'
-    + '2. Jika dokumen adalah daftar riwayat transaksi / mutasi rekening bank / e-statement PDF dengan banyak transaksi berbeda, ekstrak setiap transaksi yang jelas (maksimal 60 transaksi). Abaikan baris saldo awal, saldo akhir, subtotal, atau header tabel.\n'
+    + '2. Jika dokumen adalah daftar riwayat transaksi / mutasi rekening bank / e-statement PDF dengan banyak transaksi berbeda, ekstrak setiap transaksi yang jelas (maksimal 100 transaksi). Abaikan baris saldo awal, saldo akhir, subtotal, atau header tabel.\n'
     + '3. Nominal WAJIB bilangan bulat Rupiah positif tanpa titik/koma/simbol Rp (contoh: 28500, bukan "28.500" atau 28500.00).\n'
     + '4. jenis hanya "keluar" (debit/belanja/bayar/transfer keluar) atau "masuk" (kredit/gaji/transfer masuk/cashback).\n'
     + '5. metode hanya salah satu dari: "QRIS", "Cash", "Transfer", "E-Wallet". Tebak yang paling cocok dari dokumen (misal BCA/Mandiri/BRI/BNI/SeaBank/Jago transfer -> "Transfer"; GoPay/OVO/DANA/ShopeePay/LinkAja -> "E-Wallet"; QRIS -> "QRIS"; tunai -> "Cash"). Default "QRIS" jika tidak jelas.\n'
@@ -813,7 +827,7 @@ function bacaDokumen_(req) {
 
   const rawItems = Array.isArray(parsed && parsed.items) ? parsed.items : (Array.isArray(parsed) ? parsed : []);
   const bersih = [];
-  for (let i = 0; i < rawItems.length && bersih.length < 60; i++) {
+  for (let i = 0; i < rawItems.length && bersih.length < 100; i++) {
     const x = rawItems[i];
     if (!x || typeof x !== 'object') continue;
     const nomRaw = typeof x.nominal === 'number' ? Math.round(x.nominal) : Number(String(x.nominal || '').replace(/[^\d]/g, ''));

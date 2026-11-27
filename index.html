@@ -1142,7 +1142,7 @@
 
     <div id="aiKeyBox" class="ai-key-box hidden">
       <p>Masukkan <b>Gemini API Key</b> gratis dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Disimpan aman di Script Properties akun Google-mu sendiri.</p>
-      <input id="inAiKey" class="inp" type="password" autocomplete="off" placeholder="AIzaSy...">
+      <input id="inAiKey" class="inp" type="password" autocomplete="off" placeholder="AQ.Ab8... atau AIzaSy...">
       <div style="display:flex;gap:8px;margin-top:8px">
         <button type="button" id="btnSimpanAiKey" class="btn btn-dark btn-sm" style="flex:1">Simpan Key</button>
         <button type="button" id="btnHapusAiKey" class="btn btn-danger btn-sm hidden">Hapus</button>
@@ -1273,7 +1273,7 @@
 
   <script>
   (() => {
-    const VERSI_WEB = '2026.11.27-d';
+    const VERSI_WEB = '2026.11.27-e';
     const CFG = window.APP_CONFIG || {};
     const $ = (id) => document.getElementById(id);
 
@@ -1424,8 +1424,11 @@
           return data;
         } catch (err) {
           clearTimeout(tm);
-          lastErr = err;
-          if (err.code || i === maxTry - 1) throw err;
+          const outErr = (err && err.name === 'AbortError')
+            ? new Error('Waktu tunggu habis — proses terlalu lama. Coba ulangi atau gunakan file yang lebih ringan.')
+            : err;
+          lastErr = outErr;
+          if ((err && err.code) || (err && err.name === 'AbortError') || i === maxTry - 1) throw outErr;
           await new Promise(r => setTimeout(r, 700));
         }
       }
@@ -2455,7 +2458,7 @@
         const res = await api('bacaDokumen', {
           data: S.scanPayload.data,
           nama: S.scanPayload.nama,
-        }, { timeoutMs: 65000 });
+        }, { timeoutMs: 150000 });
         S.scanItems = res.items || [];
         if (!S.scanItems.length) {
           $('scanErr').textContent = 'AI tidak menemukan transaksi yang jelas di dokumen ini. Coba gambar/PDF yang lebih jelas.';

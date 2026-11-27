@@ -89,6 +89,7 @@
       background: var(--bg); color: var(--ink);
       font-family: var(--font);
       min-height: 100%;
+      overflow-x: clip;
       -webkit-font-smoothing: antialiased;
     }
     body { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
@@ -341,6 +342,9 @@
     }
     .menu-tile.highlight .menu-ico {
       background: var(--lime); color: #121212;
+    }
+    .menu-tile.ai .menu-ico {
+      background: var(--purple-soft); color: var(--purple-ink);
     }
     .menu-ico .svg-ico { width: 22px; height: 22px; }
     .menu-lbl { font-size: 12px; font-weight: 600; color: var(--ink); }
@@ -660,6 +664,84 @@
     .toast.err { background: var(--danger); color: #fff; border-color: transparent; }
     .empty { text-align: center; padding: 24px 14px; color: var(--muted); font-size: 13px; }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* ============================================================
+       SCAN AI MODAL (PDF / Screenshot / Struk)
+       ============================================================ */
+    .ai-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 12px; border-radius: 14px;
+      background: var(--surface-2); margin-bottom: 12px; font-size: 12px;
+    }
+    .ai-badge { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+    .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .ai-dot.on { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .ai-key-box {
+      padding: 12px; border-radius: 16px; border: 1px solid var(--border);
+      background: var(--surface-2); margin-bottom: 12px;
+    }
+    .ai-key-box p { margin: 0 0 8px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .ai-key-box a { color: var(--purple-ink); font-weight: 700; text-decoration: underline; }
+    .scan-drop {
+      border: 2px dashed var(--border); border-radius: 20px;
+      background: var(--surface-2); padding: 24px 16px;
+      text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .scan-drop:hover, .scan-drop.drag { border-color: var(--ink); background: var(--surface); }
+    [data-theme="dark"] .scan-drop:hover, [data-theme="dark"] .scan-drop.drag { border-color: var(--lime); }
+    .scan-drop-ico {
+      width: 48px; height: 48px; border-radius: 16px; margin: 0 auto 10px;
+      background: var(--purple-soft); color: var(--purple-ink);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .scan-drop h4 { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+    .scan-drop p { margin: 0; font-size: 12px; color: var(--muted); }
+    .scan-preview {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border-radius: 16px; border: 1px solid var(--border);
+      background: var(--surface-2); margin-top: 12px;
+    }
+    .scan-thumb {
+      width: 52px; height: 52px; border-radius: 11px; object-fit: cover; flex-shrink: 0;
+      background: var(--surface); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: var(--pink-ink);
+    }
+    .scan-file-meta { flex: 1; min-width: 0; }
+    .scan-file-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .scan-file-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .scan-summary {
+      padding: 11px 13px; border-radius: 14px;
+      background: var(--lime-soft); color: var(--ink);
+      font-size: 12px; font-weight: 600; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .scan-list { max-height: 46vh; overflow-y: auto; display: grid; gap: 9px; padding-right: 2px; }
+    .scan-item {
+      border: 1px solid var(--border); border-radius: 16px;
+      background: var(--surface-2); padding: 10px;
+      transition: opacity .15s;
+    }
+    .scan-item.unchecked { opacity: 0.52; }
+    .scan-item-top { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .scan-chk { width: 18px; height: 18px; accent-color: #121212; cursor: pointer; flex-shrink: 0; }
+    [data-theme="dark"] .scan-chk { accent-color: var(--lime); }
+    .scan-item .inp, .scan-item .sel { padding: 7px 10px; font-size: 13px; border-radius: 11px; background: var(--surface); }
+    .scan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .scan-grid3 { display: grid; grid-template-columns: 1.05fr 0.95fr 0.95fr; gap: 6px; margin-top: 6px; }
+    .dup-badge {
+      display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+      background: var(--warn-soft); color: var(--warn); font-size: 10px; font-weight: 700;
+    }
+    .scan-err {
+      margin-top: 10px; padding: 10px 12px; border-radius: 13px;
+      background: var(--danger-soft); color: var(--danger); font-size: 12px; font-weight: 600;
+    }
+    @media (max-width: 380px) {
+      .dock-wrap { padding: 0 10px; }
+      .dock { grid-template-columns: 1fr 1fr 66px 1fr 1fr; padding: 0 6px; }
+      .dock-btn span { font-size: 9.5px; }
+    }
   </style>
 </head>
 <body>
@@ -686,7 +768,7 @@
             <div><b>Bulan ke-2+:</b> Evaluasi pola belanja asli, susun kategori, auto-tag, &amp; budget harian.</div>
           </div>
         </div>
-        <div id="gBtn"></div>
+        <div id="gBtn"><span style="font-size:12px;color:rgba(255,255,255,.6);align-self:center">Memuat tombol Google...</span></div>
         <div id="loginMsg" class="login-err hidden"></div>
       </div>
       <div class="login-foot">Bisa dibuka di Android, iPhone &amp; Laptop · Single-owner Google lock</div>
@@ -763,7 +845,7 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">Menu Utama</h2>
-            <span class="small muted" id="menuHint">Tap + untuk catat cepat</span>
+            <button type="button" id="mnEvaluasi" class="link-btn">Salin eval</button>
           </div>
           <div class="menu-grid">
             <button type="button" class="menu-tile highlight" id="mnCatat">
@@ -771,6 +853,12 @@
                 <svg class="svg-ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               </div>
               <span class="menu-lbl">Catat</span>
+            </button>
+            <button type="button" class="menu-tile ai" id="mnScan">
+              <div class="menu-ico">
+                <svg class="svg-ico" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="m12 8 1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2Z"/></svg>
+              </div>
+              <span class="menu-lbl">Scan AI</span>
             </button>
             <button type="button" class="menu-tile" id="mnBudget">
               <div class="menu-ico">
@@ -783,12 +871,6 @@
                 <svg class="svg-ico" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
               </div>
               <span class="menu-lbl">Laporan</span>
-            </button>
-            <button type="button" class="menu-tile" id="mnEvaluasi">
-              <div class="menu-ico">
-                <svg class="svg-ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              </div>
-              <span class="menu-lbl">Salin Eval</span>
             </button>
           </div>
         </div>
@@ -986,9 +1068,12 @@
     <form id="frmCatat" autocomplete="off">
       <div class="dlg-head">
         <h3>Catat Transaksi</h3>
-        <button type="button" class="circle-btn" id="btnCloseCatat" aria-label="Tutup">
-          <svg class="svg-ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" id="btnCatatToScan" class="btn btn-secondary btn-sm" style="background:var(--purple-soft);color:var(--purple-ink);border-color:transparent">✨ Scan AI</button>
+          <button type="button" class="circle-btn" id="btnCloseCatat" aria-label="Tutup">
+            <svg class="svg-ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
       </div>
 
       <div class="seg" role="tablist">
@@ -1038,6 +1123,69 @@
 
       <button id="btnSimpan" type="submit" class="btn btn-lime">Simpan Pengeluaran</button>
     </form>
+  </dialog>
+
+  <!-- Bottom Sheet: Scan AI (PDF / Screenshot / Foto Struk) -->
+  <dialog id="dlgScan" class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="dlg-head">
+      <h3>✨ Scan AI (Foto &amp; PDF)</h3>
+      <button type="button" class="circle-btn" id="btnCloseScan" aria-label="Tutup">
+        <svg class="svg-ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="ai-bar">
+      <span class="ai-badge"><span id="aiDot" class="ai-dot"></span><span id="aiStatusTxt">AI belum diatur</span></span>
+      <button type="button" id="btnToggleAiKey" class="btn btn-secondary btn-sm" style="padding:5px 10px">Atur API Key</button>
+    </div>
+
+    <div id="aiKeyBox" class="ai-key-box hidden">
+      <p>Masukkan <b>Gemini API Key</b> gratis dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Disimpan aman di Script Properties akun Google-mu sendiri.</p>
+      <input id="inAiKey" class="inp" type="password" autocomplete="off" placeholder="AIzaSy...">
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button type="button" id="btnSimpanAiKey" class="btn btn-dark btn-sm" style="flex:1">Simpan Key</button>
+        <button type="button" id="btnHapusAiKey" class="btn btn-danger btn-sm hidden">Hapus</button>
+      </div>
+    </div>
+
+    <!-- Step 1: Pilih / Drop / Paste file -->
+    <div id="scanStepUpload">
+      <input id="inScanFile" class="hidden" type="file" accept="image/*,application/pdf">
+      <div id="scanDrop" class="scan-drop" tabindex="0" role="button" aria-label="Pilih foto struk, screenshot, atau PDF">
+        <div class="scan-drop-ico">
+          <svg class="svg-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <h4>Pilih Screenshot, Foto Struk, atau PDF</h4>
+        <p>Support JPG, PNG, WEBP &amp; mutasi PDF (maks 6 MB)<br>Di laptop bisa langsung <b>Ctrl+V</b> paste screenshot</p>
+      </div>
+
+      <div id="scanPreviewWrap" class="scan-preview hidden">
+        <div id="scanThumbBox"></div>
+        <div class="scan-file-meta">
+          <div id="scanFileName" class="scan-file-name">-</div>
+          <div id="scanFileSub" class="scan-file-sub">-</div>
+        </div>
+        <button type="button" id="btnGantiFile" class="btn btn-secondary btn-sm">Ganti</button>
+      </div>
+
+      <div id="scanErr" class="scan-err hidden"></div>
+
+      <button type="button" id="btnScanRun" class="btn btn-lime" disabled>✨ Baca Transaksi dengan AI</button>
+    </div>
+
+    <!-- Step 2: Review & Edit hasil ekstraksi AI -->
+    <div id="scanStepResult" class="hidden">
+      <div class="scan-summary">
+        <span id="scanSummaryTxt">-</span>
+        <button type="button" id="btnScanToggleAll" class="btn btn-secondary btn-sm" style="padding:4px 9px">Pilih semua</button>
+      </div>
+      <div id="scanList" class="scan-list"></div>
+      <div class="dlg-foot" style="margin-top:14px">
+        <button type="button" id="btnScanReset" class="btn btn-secondary">Scan Lagi</button>
+        <button type="button" id="btnScanSimpan" class="btn btn-lime" style="width:auto;margin-top:0;flex:1;padding:12px 16px">Simpan ke Sheets</button>
+      </div>
+    </div>
   </dialog>
 
   <!-- Dialog Edit Transaksi -->
@@ -1125,7 +1273,7 @@
 
   <script>
   (() => {
-    const VERSI_WEB = '2026.11.27-b';
+    const VERSI_WEB = '2026.11.27-c';
     const CFG = window.APP_CONFIG || {};
     const $ = (id) => document.getElementById(id);
 
@@ -1145,6 +1293,13 @@
       saving: false,
       ridAktif: '',
       hideNum: localStorage.getItem('cd_hide') === '1',
+      aiAktif: false,
+      aiHint: '',
+      aiModel: '',
+      scanPayload: null,
+      scanItems: [],
+      scanBusy: false,
+      scanRid: '',
     };
 
     const BLN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -1223,18 +1378,30 @@
       catatan_kosong: 'Catatan tidak boleh kosong.',
       tanggal_tidak_valid: 'Tanggal tidak valid.',
       transaksi_tidak_ada: 'Catatan tidak ditemukan.',
+      data_tidak_valid: 'Data transaksi tidak valid atau kosong.',
       server_sibuk: 'Server sedang sibuk, coba sebentar lagi.',
       server_error: 'Terjadi kesalahan di server.',
+      ai_belum_aktif: 'Gemini API Key belum dipasang. Klik "Atur API Key" di atas.',
+      ai_key_salah: 'Gemini API Key ditolak. Periksa lagi key dari Google AI Studio.',
+      ai_batas_harian: 'Batas scan AI harian (100x) tercapai. Coba lagi besok.',
+      ai_sibuk: 'Server Gemini sedang sibuk/limit. Tunggu sebentar lalu coba lagi.',
+      ai_konfigurasi: 'Model AI belum tersedia. Coba ulangi beberapa saat lagi.',
+      ai_gagal: 'AI belum berhasil membaca dokumen ini. Pastikan gambar/PDF cukup jelas.',
+      file_kosong: 'File kosong atau belum dipilih.',
+      file_terlalu_besar: 'Ukuran file melebihi batas 6 MB.',
+      file_tidak_valid: 'File tidak bisa dibaca.',
+      tipe_tidak_didukung: 'Hanya mendukung gambar (JPG/PNG/WEBP) dan PDF.',
     };
 
     async function api(action, payload = {}, opts = {}) {
       if (!CFG.API_URL) throw new Error('API_URL belum dikonfigurasi di config.js');
       const body = JSON.stringify({ action, token: S.token, ...payload });
       const maxTry = opts.retry ? 2 : 1;
+      const timeoutMs = opts.timeoutMs || 25000;
       let lastErr;
       for (let i = 0; i < maxTry; i++) {
         const ac = new AbortController();
-        const tm = setTimeout(() => ac.abort(), 25000);
+        const tm = setTimeout(() => ac.abort(), timeoutMs);
         try {
           const res = await fetch(CFG.API_URL, {
             method: 'POST',
@@ -1307,6 +1474,10 @@
       try {
         const me = await api('me', {}, { retry: true });
         S.user = me.me;
+        S.aiAktif = !!me.aiAktif;
+        S.aiHint = me.aiHint || '';
+        S.aiModel = me.aiModel || '';
+        updateAiUi();
         const firstName = (S.user.nama || S.user.email || '').split(' ')[0];
         $('userGreeting').textContent = `Halo, ${firstName} ☀️`;
         $('scrLogin').classList.add('hidden');
@@ -1772,9 +1943,11 @@
     $('dockBudget').addEventListener('click', openBudgetDialog);
 
     $('mnCatat').addEventListener('click', openCatatSheet);
+    $('mnScan').addEventListener('click', openScanSheet);
     $('mnBudget').addEventListener('click', openBudgetDialog);
     $('mnAnalisis').addEventListener('click', () => setTab('analisis'));
     $('mnEvaluasi').addEventListener('click', salinUntukEvaluasi);
+    $('btnCatatToScan').addEventListener('click', () => { $('dlgCatat').close(); openScanSheet(); });
     $('cardRing').addEventListener('click', () => setTab('analisis'));
     $('btnKeRiwayat').addEventListener('click', () => setTab('riwayat'));
 
@@ -1992,87 +2165,380 @@
       }
     });
 
-    // Optional visual preview mode (?demo=1) for local verification only
-    function runDemoIfRequested() {
-      const q = new URLSearchParams(location.search);
-      if (q.get('demo') !== '1') return false;
-      const theme = q.get('theme');
-      if (theme === 'dark' || theme === 'light') applyTheme(theme);
-      S.user = { nama: 'Zidan', email: 'demo@local' };
-      $('userGreeting').textContent = 'Halo, Zidan ☀️';
-      $('scrLogin').classList.add('hidden');
-      $('scrApp').classList.remove('hidden');
-      S.data = {
-        ok: true, versi: VERSI_WEB, fase: q.get('fase') === '2' ? 2 : 1,
-        bulan: '2026-11', hariIni: '2026-11-27', bulanList: ['2026-11'],
-        totalKeluar: 1425000, totalMasuk: 4500000, selisih: 3075000,
-        hariIniKeluar: 67000, hariIniMasuk: 0, jumlahTrx: 24,
-        hariTercatat: 19, hariBerjalan: 27, jmlHariBulan: 30,
-        rataHarian: 52778, proyeksiBulan: 1583333, prevBulan: '2026-10', prevKeluar: 1620000,
-        belumKategori: 3,
-        perMetode: [
-          { metode: 'QRIS', total: 890000 },
-          { metode: 'E-Wallet', total: 315000 },
-          { metode: 'Cash', total: 140000 },
-          { metode: 'Transfer', total: 80000 },
-        ],
-        perHari: [
-          { tanggal: '2026-11-20', total: 42000 },
-          { tanggal: '2026-11-21', total: 85000 },
-          { tanggal: '2026-11-22', total: 135000 },
-          { tanggal: '2026-11-23', total: 55000 },
-          { tanggal: '2026-11-24', total: 68000 },
-          { tanggal: '2026-11-25', total: 92000 },
-          { tanggal: '2026-11-26', total: 48000 },
-          { tanggal: '2026-11-27', total: 67000 },
-        ],
-        perKategori: [
-          { kategori: 'Makan & Minum', total: 740000 },
-          { kategori: 'Transport', total: 310000 },
-          { kategori: 'Kebutuhan Harian', total: 245000 },
-          { kategori: 'Hiburan', total: 130000 },
-        ],
-        topKeluar: [
-          { id: 't1', tanggal: '2026-11-22', catatan: 'Belanja bulanan Indomaret', nominal: 135000, metode: 'QRIS', kategori: q.get('fase') === '2' ? 'Kebutuhan Harian' : '' },
-          { id: 't2', tanggal: '2026-11-25', catatan: 'Makan malam bareng temen', nominal: 92000, metode: 'QRIS', kategori: q.get('fase') === '2' ? 'Makan & Minum' : '' },
-        ],
-        budget: q.get('fase') === '2' ? [
-          { kategori: 'Makan & Minum', batas: 1000000, pakai: 740000, sisa: 260000, persen: 74, kataKunciTeks: 'makan, kopi, warteg' },
-          { kategori: 'Transport', batas: 400000, pakai: 310000, sisa: 90000, persen: 78, kataKunciTeks: 'bensin, parkir, ojek' },
-          { kategori: 'Kebutuhan Harian', batas: 350000, pakai: 245000, sisa: 105000, persen: 70, kataKunciTeks: 'indomaret, laundry' },
-        ] : [],
-        evaluasi: { bulan: '2026-11', catatan: 'Ngopi sore lumayan sering, bulan depan kurangi jadi 3x seminggu.', diubah: '2026-11-27' },
-        saranCatatan: ['Kopi susu', 'Makan siang', 'Bensin', 'Parkir'],
-        spreadsheetUrl: '#',
-        transaksi: [
-          { id: 'a1', tanggal: '2026-11-27', waktu: '14:20', jenis: 'keluar', nominal: 28000, catatan: 'Kopi susu aren', metode: 'QRIS', kategori: q.get('fase') === '2' ? 'Makan & Minum' : '' },
-          { id: 'a2', tanggal: '2026-11-27', waktu: '12:10', jenis: 'keluar', nominal: 27000, catatan: 'Nasi padang ayam bakar', metode: 'QRIS', kategori: q.get('fase') === '2' ? 'Makan & Minum' : '' },
-          { id: 'a3', tanggal: '2026-11-27', waktu: '08:45', jenis: 'keluar', nominal: 12000, catatan: 'Naik ojek online', metode: 'E-Wallet', kategori: q.get('fase') === '2' ? 'Transport' : '' },
-          { id: 'a4', tanggal: '2026-11-26', waktu: '19:30', jenis: 'masuk', nominal: 500000, catatan: 'Transfer proyek sampingan', metode: 'Transfer', kategori: '' },
-          { id: 'a5', tanggal: '2026-11-26', waktu: '16:15', jenis: 'keluar', nominal: 48000, catatan: 'Bensin Pertamax', metode: 'Cash', kategori: q.get('fase') === '2' ? 'Transport' : '' },
-        ],
-      };
-      S.bulan = '2026-11';
-      renderAll();
-      const tab = q.get('tab');
-      if (tab === 'riwayat' || tab === 'analisis') setTab(tab);
-      if (q.get('sheet') === '1') openCatatSheet();
-      return true;
+    // ==========================================================
+    // Scan AI (Foto Struk, Screenshot, & PDF Mutasi)
+    // ==========================================================
+    function updateAiUi() {
+      const dot = $('aiDot');
+      const txt = $('aiStatusTxt');
+      const btnDel = $('btnHapusAiKey');
+      if (S.aiAktif) {
+        dot.classList.add('on');
+        txt.textContent = `Gemini AI aktif (${S.aiHint || 'tersimpan'})`;
+        $('btnToggleAiKey').textContent = 'Ganti Key';
+        btnDel.classList.remove('hidden');
+      } else {
+        dot.classList.remove('on');
+        txt.textContent = 'Gemini API Key belum dipasang';
+        $('btnToggleAiKey').textContent = 'Pasang Key';
+        btnDel.classList.add('hidden');
+      }
     }
+
+    function resetScanState() {
+      S.scanPayload = null;
+      S.scanItems = [];
+      S.scanRid = '';
+      $('inScanFile').value = '';
+      $('scanPreviewWrap').classList.add('hidden');
+      $('scanDrop').classList.remove('hidden');
+      $('scanErr').classList.add('hidden');
+      $('scanStepUpload').classList.remove('hidden');
+      $('scanStepResult').classList.add('hidden');
+      $('btnScanRun').disabled = true;
+      $('btnScanRun').textContent = '✨ Baca Transaksi dengan AI';
+    }
+
+    function openScanSheet() {
+      updateAiUi();
+      resetScanState();
+      $('aiKeyBox').classList.toggle('hidden', S.aiAktif);
+      const dlg = $('dlgScan');
+      if (!dlg.open) dlg.showModal();
+    }
+
+    function fmtSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function readAsDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || ''));
+        fr.onerror = () => reject(new Error('Gagal membaca file.'));
+        fr.readAsDataURL(blob);
+      });
+    }
+
+    async function compressImage(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = () => reject(new Error('Gambar tidak bisa dibuka.'));
+          im.src = url;
+        });
+        const maxSide = 1600;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxSide || h > maxSide) {
+          const r = Math.min(maxSide / w, maxSide / h);
+          w = Math.max(1, Math.round(w * r));
+          h = Math.max(1, Math.round(h * r));
+        }
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = cv.toDataURL('image/jpeg', 0.84);
+        const estBytes = Math.round((dataUrl.length - dataUrl.indexOf(',') - 1) * 0.75);
+        return { dataUrl, mime: 'image/jpeg', size: estBytes, thumbUrl: dataUrl };
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    async function handleScanFile(file) {
+      if (!file) return;
+      $('scanErr').classList.add('hidden');
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+      const isImg = /^image\/(jpeg|png|webp|heic|heif|bmp|gif)/i.test(file.type || '') || /\.(jpe?g|png|webp)$/i.test(file.name || '');
+      if (!isPdf && !isImg) {
+        $('scanErr').textContent = 'Format file belum didukung. Pilih gambar (JPG/PNG/WEBP) atau PDF.';
+        $('scanErr').classList.remove('hidden');
+        return;
+      }
+      if (isPdf && file.size > 6 * 1024 * 1024) {
+        $('scanErr').textContent = 'Ukuran PDF melebihi 6 MB. Coba kompres PDF atau screenshot halaman mutasinya.';
+        $('scanErr').classList.remove('hidden');
+        return;
+      }
+      try {
+        let prepared;
+        if (isPdf) {
+          const dataUrl = await readAsDataUrl(file);
+          prepared = { dataUrl, mime: 'application/pdf', size: file.size, thumbUrl: '' };
+        } else {
+          prepared = await compressImage(file);
+          if (prepared.size > 6 * 1024 * 1024) throw new Error('Ukuran gambar terlalu besar (> 6 MB).');
+        }
+        S.scanPayload = {
+          nama: file.name || (isPdf ? 'mutasi.pdf' : 'screenshot.jpg'),
+          mime: prepared.mime,
+          data: prepared.dataUrl,
+          size: prepared.size,
+        };
+        $('scanFileName').textContent = S.scanPayload.nama;
+        $('scanFileSub').textContent = `${isPdf ? 'PDF' : 'Gambar (dikompresi)'} · ${fmtSize(prepared.size)}`;
+        $('scanThumbBox').innerHTML = prepared.thumbUrl
+          ? `<img class="scan-thumb" src="${prepared.thumbUrl}" alt="Preview">`
+          : '<div class="scan-thumb">PDF</div>';
+        $('scanDrop').classList.add('hidden');
+        $('scanPreviewWrap').classList.remove('hidden');
+        $('btnScanRun').disabled = false;
+      } catch (err) {
+        $('scanErr').textContent = err.message || 'Gagal memproses file.';
+        $('scanErr').classList.remove('hidden');
+      }
+    }
+
+    function isLikelyDup(item) {
+      const existing = (S.data && S.data.transaksi) || [];
+      return existing.some(t => t.tanggal === item.tanggal && t.nominal === item.nominal && t.jenis === item.jenis);
+    }
+
+    function updateScanSaveBtn() {
+      const rows = [...document.querySelectorAll('#scanList .scan-item')];
+      let n = 0, total = 0;
+      rows.forEach(r => {
+        const chk = r.querySelector('.scan-chk').checked;
+        r.classList.toggle('unchecked', !chk);
+        if (chk) {
+          n++;
+          total += parseNominal(r.querySelector('.sc-nom').value);
+        }
+      });
+      $('btnScanSimpan').disabled = n === 0 || S.scanBusy;
+      $('btnScanSimpan').textContent = n ? `Simpan ${n} Transaksi (${rp(total, false)})` : 'Pilih minimal 1';
+      const allChecked = rows.length > 0 && n === rows.length;
+      $('btnScanToggleAll').textContent = allChecked ? 'Batal semua' : 'Pilih semua';
+    }
+
+    function renderScanResults(ringkasan, items) {
+      const isFase2 = S.data && S.data.fase === 2 && (S.data.budget || []).length > 0;
+      const katOpts = ['<option value="">Otomatis</option>']
+        .concat(((S.data && S.data.budget) || []).map(b => `<option value="${esc(b.kategori)}">${esc(b.kategori)}</option>`))
+        .join('');
+
+      $('scanSummaryTxt').textContent = `${ringkasan} · ${items.length} transaksi`;
+      const list = $('scanList');
+      list.innerHTML = '';
+
+      items.forEach((it, idx) => {
+        const dup = isLikelyDup(it);
+        const card = document.createElement('div');
+        card.className = 'scan-item' + (dup ? ' unchecked' : '');
+        card.dataset.idx = String(idx);
+        card.innerHTML = `
+          <div class="scan-item-top">
+            <input type="checkbox" class="scan-chk"${dup ? '' : ' checked'} aria-label="Pilih transaksi">
+            <input type="text" class="inp sc-cat" maxlength="140" value="${esc(it.catatan)}" placeholder="Catatan transaksi" style="flex:1">
+            ${dup ? '<span class="dup-badge">Mungkin duplikat</span>' : ''}
+          </div>
+          <div class="scan-grid">
+            <input type="text" inputmode="numeric" class="inp num sc-nom" value="${fmtRibuan(it.nominal)}" placeholder="Nominal">
+            <input type="date" class="inp sc-tgl" value="${esc(it.tanggal)}">
+          </div>
+          <div class="${isFase2 ? 'scan-grid3' : 'scan-grid'}">
+            <select class="sel sc-jen">
+              <option value="keluar"${it.jenis === 'keluar' ? ' selected' : ''}>Pengeluaran</option>
+              <option value="masuk"${it.jenis === 'masuk' ? ' selected' : ''}>Pemasukan</option>
+            </select>
+            <select class="sel sc-met">
+              <option value="QRIS"${it.metode === 'QRIS' ? ' selected' : ''}>QRIS</option>
+              <option value="Cash"${it.metode === 'Cash' ? ' selected' : ''}>Cash</option>
+              <option value="Transfer"${it.metode === 'Transfer' ? ' selected' : ''}>Transfer</option>
+              <option value="E-Wallet"${it.metode === 'E-Wallet' ? ' selected' : ''}>E-Wallet</option>
+            </select>
+            ${isFase2 ? `<select class="sel sc-kat">${katOpts}</select>` : ''}
+          </div>
+        `;
+        if (isFase2 && it.kategori) {
+          const selK = card.querySelector('.sc-kat');
+          if (selK) selK.value = it.kategori;
+        }
+        card.querySelector('.sc-nom').addEventListener('input', (e) => {
+          e.target.value = fmtRibuan(e.target.value);
+          updateScanSaveBtn();
+        });
+        card.querySelector('.scan-chk').addEventListener('change', updateScanSaveBtn);
+        list.appendChild(card);
+      });
+
+      $('scanStepUpload').classList.add('hidden');
+      $('scanStepResult').classList.remove('hidden');
+      updateScanSaveBtn();
+    }
+
+    $('btnCloseScan').addEventListener('click', () => $('dlgScan').close());
+    $('dlgScan').addEventListener('click', (e) => { if (e.target === $('dlgScan')) $('dlgScan').close(); });
+    $('btnToggleAiKey').addEventListener('click', () => {
+      $('aiKeyBox').classList.toggle('hidden');
+      if (!$('aiKeyBox').classList.contains('hidden')) $('inAiKey').focus();
+    });
+    $('btnSimpanAiKey').addEventListener('click', async () => {
+      const key = $('inAiKey').value.trim();
+      if (key.length < 20) return toast('Paste Gemini API Key yang valid dulu ya.', true);
+      $('btnSimpanAiKey').disabled = true;
+      try {
+        const res = await api('aturAi', { apiKey: key });
+        S.aiAktif = !!res.aiAktif;
+        S.aiHint = res.aiHint || '';
+        S.aiModel = res.aiModel || '';
+        $('inAiKey').value = '';
+        $('aiKeyBox').classList.add('hidden');
+        updateAiUi();
+        toast('Gemini API Key tersimpan! Siap scan foto & PDF.');
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        $('btnSimpanAiKey').disabled = false;
+      }
+    });
+    $('btnHapusAiKey').addEventListener('click', async () => {
+      if (!confirm('Hapus Gemini API Key dari server?')) return;
+      $('btnHapusAiKey').disabled = true;
+      try {
+        await api('aturAi', { hapus: true });
+        S.aiAktif = false; S.aiHint = '';
+        updateAiUi();
+        toast('Gemini API Key dihapus.');
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        $('btnHapusAiKey').disabled = false;
+      }
+    });
+
+    $('scanDrop').addEventListener('click', () => $('inScanFile').click());
+    $('scanDrop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('inScanFile').click(); } });
+    $('btnGantiFile').addEventListener('click', () => $('inScanFile').click());
+    $('inScanFile').addEventListener('change', (e) => { if (e.target.files && e.target.files[0]) handleScanFile(e.target.files[0]); });
+
+    $('scanDrop').addEventListener('dragover', (e) => { e.preventDefault(); $('scanDrop').classList.add('drag'); });
+    $('scanDrop').addEventListener('dragleave', () => $('scanDrop').classList.remove('drag'));
+    $('scanDrop').addEventListener('drop', (e) => {
+      e.preventDefault();
+      $('scanDrop').classList.remove('drag');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) handleScanFile(e.dataTransfer.files[0]);
+    });
+
+    document.addEventListener('paste', (e) => {
+      if (!$('dlgScan').open || !$('scanStepResult').classList.contains('hidden')) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const it of items) {
+        if (it.type && (it.type.startsWith('image/') || it.type === 'application/pdf')) {
+          const f = it.getAsFile();
+          if (f) { e.preventDefault(); handleScanFile(f); break; }
+        }
+      }
+    });
+
+    $('btnScanRun').addEventListener('click', async () => {
+      if (S.scanBusy || !S.scanPayload) return;
+      if (!S.aiAktif) {
+        $('aiKeyBox').classList.remove('hidden');
+        $('inAiKey').focus();
+        return toast('Pasang Gemini API Key dulu di atas ya.', true);
+      }
+      S.scanBusy = true;
+      $('scanErr').classList.add('hidden');
+      $('btnScanRun').disabled = true;
+      $('btnScanRun').textContent = '⏳ AI sedang membaca dokumen...';
+      try {
+        const res = await api('bacaDokumen', {
+          data: S.scanPayload.data,
+          nama: S.scanPayload.nama,
+        }, { timeoutMs: 65000 });
+        S.scanItems = res.items || [];
+        if (!S.scanItems.length) {
+          $('scanErr').textContent = 'AI tidak menemukan transaksi yang jelas di dokumen ini. Coba gambar/PDF yang lebih jelas.';
+          $('scanErr').classList.remove('hidden');
+          return;
+        }
+        S.scanRid = buatRid();
+        renderScanResults(res.ringkasan || 'Hasil Scan AI', S.scanItems);
+      } catch (err) {
+        if (err.code === 'ai_belum_aktif' || err.code === 'ai_key_salah') $('aiKeyBox').classList.remove('hidden');
+        $('scanErr').textContent = err.message || 'Gagal membaca dokumen.';
+        $('scanErr').classList.remove('hidden');
+      } finally {
+        S.scanBusy = false;
+        $('btnScanRun').disabled = !S.scanPayload;
+        $('btnScanRun').textContent = '✨ Baca Transaksi dengan AI';
+      }
+    });
+
+    $('btnScanToggleAll').addEventListener('click', () => {
+      const chks = [...document.querySelectorAll('#scanList .scan-chk')];
+      const allOn = chks.every(c => c.checked);
+      chks.forEach(c => { c.checked = !allOn; });
+      updateScanSaveBtn();
+    });
+    $('btnScanReset').addEventListener('click', resetScanState);
+
+    $('btnScanSimpan').addEventListener('click', async () => {
+      if (S.scanBusy) return;
+      const cards = [...document.querySelectorAll('#scanList .scan-item')];
+      const terpilih = [];
+      for (const c of cards) {
+        if (!c.querySelector('.scan-chk').checked) continue;
+        const idx = Number(c.dataset.idx);
+        const orig = S.scanItems[idx] || {};
+        const nominal = parseNominal(c.querySelector('.sc-nom').value);
+        const catatan = c.querySelector('.sc-cat').value.trim();
+        const tanggal = c.querySelector('.sc-tgl').value;
+        const jenis = c.querySelector('.sc-jen').value;
+        const metode = c.querySelector('.sc-met').value;
+        const selK = c.querySelector('.sc-kat');
+        const kategori = selK && jenis === 'keluar' ? selK.value : '';
+        if (nominal < 1 || !catatan || !tanggal) return toast('Pastikan nominal, catatan & tanggal terisi di semua baris terpilih.', true);
+        terpilih.push({ nominal, catatan, tanggal, waktu: orig.waktu || '', jenis, metode, kategori, sumberKat: kategori ? 'ai' : '' });
+      }
+      if (!terpilih.length) return toast('Pilih minimal 1 transaksi.', true);
+
+      S.scanBusy = true;
+      $('btnScanSimpan').disabled = true;
+      $('btnScanSimpan').textContent = 'Menyimpan ke Sheets...';
+      try {
+        const res = await api('tambahBanyak', { rid: S.scanRid || buatRid(), items: terpilih }, { retry: true });
+        $('dlgScan').close();
+        const blnTarget = terpilih[0].tanggal.slice(0, 7);
+        toast(`✨ ${res.jumlah || terpilih.length} transaksi hasil Scan AI tersimpan!`);
+        await muatRingkasan(blnTarget || S.bulan);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        S.scanBusy = false;
+        updateScanSaveBtn();
+      }
+    });
 
     // Service Worker & Boot
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
     window.addEventListener('load', () => {
-      if (runDemoIfRequested()) return;
+      let gsiReady = false;
       const waitGsi = setInterval(() => {
         if (window.google && google.accounts) {
+          gsiReady = true;
           clearInterval(waitGsi);
           initGsi();
         }
       }, 120);
-      setTimeout(() => clearInterval(waitGsi), 8000);
+      setTimeout(() => {
+        clearInterval(waitGsi);
+        if (!gsiReady && !$('scrLogin').classList.contains('hidden')) {
+          $('gBtn').innerHTML = '<span style="font-size:12px;color:#fda4af">Gagal memuat tombol Google. Periksa internet lalu muat ulang.</span>';
+        }
+      }, 8000);
       if (S.token) bootApp();
     });
   })();
